@@ -1,153 +1,22 @@
-<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#263b35">
-<link rel="manifest" href="manifest.json">
-<title>Atelier A4</title>
-<style>
-:root{--ink:#24352f;--muted:#66756f;--paper:#fff;--bg:#f1f3ef;--accent:#2f6654;--line:#dce3dd}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
-header{background:#263b35;color:white;padding:18px 16px 16px}header h1{font-size:23px;margin:0 0 3px}header p{margin:0;color:#d9e5dd;font-size:13px}
-main{max-width:900px;margin:auto;padding:14px;display:grid;gap:14px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 2px 8px #1c30220a}
-h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
-button,.filebtn,select{font:inherit;border-radius:11px;border:1px solid var(--line);padding:11px 13px;background:white;color:var(--ink)}
-button.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:650}button:disabled{opacity:.45}
-.filebtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#edf4ef;border-color:#cbd9cf;color:#234d3d;font-weight:650;cursor:pointer}
-input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
-.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.control{display:grid;gap:4px;min-width:120px;flex:1}.control label{font-size:12px;color:var(--muted)}
-select{width:100%;padding:9px}.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-top:14px}
-.photo{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fafbf9}.photo img{width:100%;height:130px;object-fit:contain;background:#e9ede9;display:block}
-.photo .meta{padding:9px}.photo strong{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.photo .edit{display:grid;gap:5px;margin-top:8px}.photo label{font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
-input[type=range]{width:100%;accent-color:var(--accent)}
-.photo button{padding:5px 8px;font-size:12px;margin-top:5px}
-.preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
-.sheet{background:#e8ebe7;border-radius:9px;padding:8px}.sheet canvas{width:100%;height:auto;display:block;background:white;box-shadow:0 2px 8px #0002}
-.sheet small{display:block;color:var(--muted);padding:5px 1px 0}
-.note{background:#f5f8f4;border-radius:10px;padding:10px;color:#52635a;font-size:13px}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:0 14px 25px}
-@media(min-width:700px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
-</style>
-</head>
-<body>
-<header><h1>Atelier A4</h1><p>Préparer des planches photo à imprimer, directement depuis le téléphone.</p></header>
-<main>
-<section class="panel wide">
-<h2>1. Choisir les photos</h2>
-<label class="filebtn" for="picker">＋ Ajouter des photos depuis la galerie</label>
-<input id="picker" type="file" accept="image/*" multiple>
-<p class="muted" id="count">Aucune photo sélectionnée pour le moment.</p>
-<div class="photos" id="photos"></div>
-</section>
-<section class="panel">
-<h2>2. Mise en page</h2>
-<div class="controls">
-<div class="control"><label for="perPage">Photos par page</label><select id="perPage"><option value="6">6 photos</option><option value="8">8 photos</option></select></div>
-<div class="control"><label for="orientation">Orientation du papier</label><select id="orientation"><option value="auto">Automatique</option><option value="portrait">Portrait</option><option value="landscape">Paysage</option></select></div>
-<div class="control"><label for="fit">Adaptation dans la case</label><select id="fit"><option value="contain">Photo entière (sans couper)</option><option value="cover">Remplir la case (recadrage)</option></select></div>
-</div>
-<p class="muted">L'orientation automatique choisit le sens qui convient le mieux à l'ensemble des photos. Les dernières photos remplissent une page incomplète sans ajouter de page vide.</p>
-</section>
-<section class="panel">
-<h2>3. Aperçu des pages</h2>
-<div class="preview" id="preview"><p class="muted">Ajoutez des photos pour voir les planches A4.</p></div>
-</section>
-<section class="panel">
-<h2>4. Créer et envoyer le PDF</h2>
-<p class="muted">Le PDF est créé sur le téléphone. Vous pourrez ensuite l'envoyer vers votre ordinateur avec le menu de partage Android (Drive, e-mail, etc.).</p>
-<div class="controls">
-<button class="primary" id="make" disabled>Générer le PDF</button>
-<button id="share" disabled>Partager le PDF</button>
-</div>
-<p class="muted" id="status" aria-live="polite"></p>
-<div class="note">Astuce : sur Android, ouvrez cette application dans Chrome puis choisissez « Ajouter à l'écran d'accueil » pour la retrouver comme une appli.</div>
-</section>
-</main>
-<footer>Atelier A4 · Vos photos restent sur votre appareil pendant la préparation.</footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script>
-const $=s=>document.querySelector(s);
-let items=[],pdfBlob=null,pdfFile=null;
-const picker=$("#picker"),photosEl=$("#photos"),previewEl=$("#preview");
-function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>resolve({file,url,img,zoom:1,x:50,y:50});img.onerror=reject;img.src=url;});}
-picker.addEventListener("change",async e=>{
- const files=[...e.target.files].filter(f=>f.type.startsWith("image/"));
- for(const f of files){try{items.push(await loadImage(f));}catch(err){}}
- picker.value="";render();makePreview();
-});
-function render(){
- $("#count").textContent=items.length?`${items.length} photo${items.length>1?"s":""} sélectionnée${items.length>1?"s":""}.`:"Aucune photo sélectionnée pour le moment.";
- $("#make").disabled=!items.length;$("#share").disabled=!pdfBlob;
- photosEl.innerHTML="";
- items.forEach((it,i)=>{
-  const card=document.createElement("article");card.className="photo";
-  const im=document.createElement("img");im.src=it.url;im.alt=it.file.name;
-  const meta=document.createElement("div");meta.className="meta";
-  const name=document.createElement("strong");name.textContent=it.file.name;
-  const edit=document.createElement("div");edit.className="edit";
-  edit.innerHTML=`<label>Zoom <span>${it.zoom.toFixed(1)}×</span></label><input type="range" min="1" max="3" step=".1" value="${it.zoom}" data-k="zoom"><label>Décalage horizontal <span>${it.x}%</span></label><input type="range" min="0" max="100" value="${it.x}" data-k="x"><label>Décalage vertical <span>${it.y}%</span></label><input type="range" min="0" max="100" value="${it.y}" data-k="y">`;
-  edit.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{it[inp.dataset.k]=Number(inp.value);inp.previousElementSibling.querySelector("span").textContent=inp.dataset.k==="zoom"?it.zoom.toFixed(1)+"×":it[inp.dataset.k]+"%";makePreview();}));
-  const del=document.createElement("button");del.textContent="Retirer";del.addEventListener("click",()=>{URL.revokeObjectURL(it.url);items.splice(i,1);pdfBlob=null;render();makePreview();});
-  meta.append(name,edit,del);card.append(im,meta);photosEl.append(card);
- });
-}
-function getLayout(list){
- const n=Number($("#perPage").value), forced=$("#orientation").value;
- const avg=list.reduce((s,it)=>s+it.img.width/it.img.height,0)/(list.length||1);
- const orient=forced==="auto"?(avg>=1.12?"landscape":"portrait"):forced;
- return {n,orient,cols:orient==="landscape"?(n===6?3:4):2,rows:orient==="landscape"?2:(n===6?3:4)};
-}
-function drawCell(ctx,it,x,y,w,h){
- const img=it.img,mode=$("#fit").value;
- ctx.fillStyle="#fff";ctx.fillRect(x,y,w,h);
- const base=mode==="cover"?Math.max(w/img.width,h/img.height):Math.min(w/img.width,h/img.height);
- const scale=base*it.zoom,iw=img.width*scale,ih=img.height*scale;
- const cx=x+(w-iw)*(it.x/100),cy=y+(h-ih)*(it.y/100);
- ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(img,cx,cy,iw,ih);ctx.restore();
-}
-function renderSheet(list,canvas){
- const {orient,cols,rows}=getLayout(list),mmW=orient==="portrait"?210:297,mmH=orient==="portrait"?297:210;
- canvas.width=1000;canvas.height=Math.round(1000*mmH/mmW);
- const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
- const margin=canvas.width*.035,gap=canvas.width*.012;
- const cw=(canvas.width-2*margin-gap*(cols-1))/cols,ch=(canvas.height-2*margin-gap*(rows-1))/rows;
- list.forEach((it,i)=>{const c=i%cols,r=Math.floor(i/cols);drawCell(ctx,it,margin+c*(cw+gap),margin+r*(ch+gap),cw,ch);});
- ctx.strokeStyle="#d8d8d8";ctx.lineWidth=1;for(let c=1;c<cols;c++){const x=margin+c*cw+(c-.5)*gap;ctx.beginPath();ctx.moveTo(x,margin);ctx.lineTo(x,canvas.height-margin);ctx.stroke();}
-}
-function makePreview(){
- previewEl.innerHTML="";if(!items.length){previewEl.innerHTML='<p class="muted">Ajoutez des photos pour voir les planches A4.</p>';return;}
- const n=Number($("#perPage").value);
- for(let start=0;start<items.length;start+=n){const group=items.slice(start,start+n),wrap=document.createElement("div");wrap.className="sheet";const c=document.createElement("canvas");renderSheet(group,c);const cap=document.createElement("small");const l=getLayout(group);cap.textContent=`Page ${Math.floor(start/n)+1} · A4 ${l.orient==="portrait"?"portrait":"paysage"}`;wrap.append(c,cap);previewEl.append(wrap);}
-}
-["perPage","orientation","fit"].forEach(id=>$("#"+id).addEventListener("change",()=>{pdfBlob=null;$("#share").disabled=true;makePreview();}));
-$("#make").addEventListener("click",async()=>{
- if(!window.jspdf){$("#status").textContent="La bibliothèque PDF n'a pas pu se charger. Vérifiez votre connexion puis réessayez.";return;}
- $("#status").textContent="Création du PDF…";$("#make").disabled=true;
- try{
-  const {jsPDF}=window.jspdf,n=Number($("#perPage").value);
-  let first=getLayout(items.slice(0,n)),doc=new jsPDF({orientation:first.orient,unit:"mm",format:"a4",compress:true});
-  for(let start=0;start<items.length;start+=n){
-   const group=items.slice(start,start+n),lay=getLayout(group);
-   if(start>0)doc.addPage("a4",lay.orient);
-   else if(lay.orient!==first.orient){doc=new jsPDF({orientation:lay.orient,unit:"mm",format:"a4",compress:true});}
-   const c=document.createElement("canvas");renderSheet(group,c);
-   doc.addImage(c.toDataURL("image/jpeg",.94),"JPEG",0,0,lay.orient==="portrait"?210:297,lay.orient==="portrait"?297:210,undefined,"FAST");
-  }
-  pdfBlob=doc.output("blob");pdfFile=new File([pdfBlob],"atelier-a4.pdf",{type:"application/pdf"});
-  $("#share").disabled=false;$("#status").textContent=`PDF prêt : ${Math.ceil(pdfBlob.size/1024)} Ko · ${Math.ceil(items.length/n)} page(s).`;
-  const url=URL.createObjectURL(pdfBlob);const a=document.createElement("a");a.href=url;a.download="atelier-a4.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
- }catch(e){$("#status").textContent="Une erreur est survenue pendant la création du PDF : "+e.message;}
- $("#make").disabled=!items.length;
-});
-$("#share").addEventListener("click",async()=>{
- if(!pdfFile)return;
- try{
-  if(navigator.canShare&&navigator.canShare({files:[pdfFile]})){await navigator.share({files:[pdfFile],title:"Planches photo A4",text:"Mon PDF Atelier A4"});}
-  else {const url=URL.createObjectURL(pdfBlob),a=document.createElement("a");a.href=url;a.download="atelier-a4.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);$("#status").textContent="PDF téléchargé. Vous pouvez maintenant le joindre à un e-mail ou le transférer."; }
- }catch(e){if(e.name!=="AbortError")$("#status").textContent="Partage indisponible. Le PDF a aussi été téléchargé lors de sa création.";}
-});
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script>
-</body></html>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#263b35"><meta name="description" content="Planches photo A4 pour scrapbooking"><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/icon-192.png"><title>Atelier A4</title><style>
+:root{--ink:#24352f;--muted:#6d7972;--bg:#f1f3ef;--green:#315f4d;--line:#dce4dd}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}header{background:#263b35;color:white;padding:18px max(16px,calc((100vw - 960px)/2))}h1{font-size:23px;margin:0}header p{margin:3px 0 0;color:#d4e0d8;font-size:13px}main{max-width:960px;margin:auto;padding:14px;display:grid;gap:14px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 3px 14px #1d30210b}h2{font-size:17px;margin:0 0 10px}.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}button,.filebtn,select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:white;color:var(--ink)}button{cursor:pointer}.primary,.filebtn{background:var(--green);border-color:var(--green);color:white;font-weight:650}.filebtn{display:inline-block;cursor:pointer}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.field{display:grid;gap:4px;flex:1;min-width:120px}.field label{font-size:12px;color:var(--muted)}select{width:100%;padding:8px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}.photo{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fbfcfa}.top{display:flex;gap:9px;align-items:center;padding:9px}.thumb{width:70px;height:80px;object-fit:contain;background:#e9ede9;border-radius:7px}.fname{font-size:12px;font-weight:650;overflow-wrap:anywhere}.opts{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 9px 10px}.opts select{font-size:12px}.crop{grid-column:1/-1;border-top:1px solid var(--line);padding-top:7px;display:grid;grid-template-columns:1fr 1fr;gap:6px}.crop label{font-size:11px;color:var(--muted);display:flex;justify-content:space-between}input[type=range]{width:100%;accent-color:var(--green)}.remove{grid-column:1/-1;justify-self:start;padding:5px 8px;font-size:12px}.previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.sheet{background:#e8ece8;border-radius:9px;padding:8px}.sheet canvas{display:block;width:100%;height:auto;background:white;box-shadow:0 2px 8px #0002}.sheet small{font-size:11px;color:var(--muted)}.note{background:#f4f7f3;border-radius:10px;padding:10px;font-size:13px;color:#58675e}.status{font-size:13px;color:var(--muted);min-height:20px}@media(min-width:740px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}footer{text-align:center;color:var(--muted);font-size:12px;padding:0 14px 22px}
+</style></head><body><header><h1>Atelier A4</h1><p>Des planches régulières, des formats variés, prêtes à découper.</p></header><main>
+<section class="panel wide"><h2>1. Ajouter les photos</h2><label class="filebtn" for="picker">＋ Choisir dans ma galerie</label><input id="picker" type="file" accept="image/*" multiple><p class="muted" id="count">Aucune photo pour le moment.</p><div class="cards" id="cards"></div></section>
+<section class="panel"><h2>2. Préparer la planche</h2><div class="row"><div class="field"><label for="paper">Format du papier</label><select id="paper"><option value="portrait">A4 vertical</option><option value="landscape">A4 horizontal</option></select></div><div class="field"><label for="spacing">Espace entre les cases</label><select id="spacing"><option value="2">Normal</option><option value="3">Confort découpe</option><option value="1">Serré</option></select></div></div><p class="muted">Grille régulière de 12 cases par planche. Chaque photo conserve son orientation et son format individuel. Les contours pointillés indiquent les cases à découper.</p><div class="note">Les photos plus petites sont centrées dans leur case, avec une marge blanche.</div></section>
+<section class="panel"><h2>3. Aperçu des planches</h2><div class="previews" id="preview"><p class="muted">Ajoutez des photos pour afficher l’aperçu.</p></div></section>
+<section class="panel"><h2>4. Créer le PDF</h2><p class="muted">Le PDF couleur est préparé sur le téléphone. Vous pourrez le télécharger ou le partager depuis Android.</p><div class="row"><button class="primary" id="make" disabled>Générer le PDF</button><button id="share" disabled>Partager le PDF</button></div><p class="status" id="status" aria-live="polite"></p><div class="note">Pour envoyer le PDF sur ton ordinateur : choisis Partager, puis e-mail, Drive ou une autre méthode disponible sur ton Huawei.</div></section></main><footer>Atelier A4 · Les photos restent dans ton navigateur pendant la préparation.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script>
+const $=s=>document.querySelector(s);let items=[],pdfBlob=null,pdfFile=null;const presets={mini:{w:3,h:4},petit:{w:4,h:5.5},moyen:{w:5,h:6},grand:{w:5.8,h:6.5},square:{w:5.5,h:5.5}};
+function load(f){return new Promise((ok,no)=>{let url=URL.createObjectURL(f),img=new Image();img.onload=()=>ok({file:f,url,img,kind:'photo',size:'moyen',zoom:1,x:50,y:50});img.onerror=no;img.src=url})}
+$('#picker').addEventListener('change',async e=>{for(const f of [...e.target.files].filter(f=>f.type.startsWith('image/'))){try{items.push(await load(f))}catch{}}e.target.value='';pdfBlob=null;renderCards();renderPreview()});
+function dims(it){let p=presets[it.size]||presets.moyen;if(it.kind==='square')return {w:5.5,h:5.5};if(it.kind==='photo'||it.kind==='vignette')return it.img.width/it.img.height>1.08?{w:p.h,h:p.w}:{w:p.w,h:p.h};return {w:p.w,h:p.h}}
+function renderCards(){let el=$('#cards');el.innerHTML='';$('#count').textContent=items.length?`${items.length} photo(s) · ${Math.ceil(items.length/12)} planche(s) A4`:'Aucune photo pour le moment.';$('#make').disabled=!items.length;$('#share').disabled=!pdfBlob;items.forEach((it,i)=>{let c=document.createElement('article');c.className='photo';let top=document.createElement('div');top.className='top';let im=document.createElement('img');im.className='thumb';im.src=it.url;let nm=document.createElement('div');nm.className='fname';nm.textContent=it.file.name;top.append(im,nm);let o=document.createElement('div');o.className='opts';let k=document.createElement('div');k.className='field';k.innerHTML='<label>Présentation</label><select><option value="photo">Photo</option><option value="vignette">Vignette crantée</option><option value="square">Carré</option><option value="close">Gros plan</option></select>';let s=document.createElement('div');s.className='field';s.innerHTML='<label>Format</label><select><option value="mini">Mini · 3 × 4 cm</option><option value="petit">Petit · 4 × 5,5 cm</option><option value="moyen">Moyen · 5 × 6 cm</option><option value="grand">Grand · 5,8 × 6,5 cm</option><option value="square">Carré · 5,5 × 5,5 cm</option></select>';k.querySelector('select').value=it.kind;s.querySelector('select').value=it.size;k.querySelector('select').onchange=e=>{it.kind=e.target.value;if(it.kind==='square')it.size='square';else if(it.size==='square')it.size='moyen';s.querySelector('select').value=it.size;pdfBlob=null;renderCards();renderPreview()};s.querySelector('select').onchange=e=>{it.size=e.target.value;pdfBlob=null;renderPreview()};let crop=document.createElement('div');crop.className='crop';crop.innerHTML=`<div><label>Zoom <span>${it.zoom.toFixed(1)}×</span></label><input type="range" min="1" max="3" step=".1" value="${it.zoom}" data-k="zoom"></div><div><label>Horizontal <span>${it.x}%</span></label><input type="range" min="0" max="100" value="${it.x}" data-k="x"></div><div><label>Vertical <span>${it.y}%</span></label><input type="range" min="0" max="100" value="${it.y}" data-k="y"></div>`;crop.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{it[inp.dataset.k]=+inp.value;inp.previousElementSibling.querySelector('span').textContent=inp.dataset.k==='zoom'?it.zoom.toFixed(1)+'×':it[inp.dataset.k]+'%';pdfBlob=null;renderPreview()});let del=document.createElement('button');del.className='remove';del.textContent='Retirer cette photo';del.onclick=()=>{URL.revokeObjectURL(it.url);items.splice(i,1);pdfBlob=null;renderCards();renderPreview()};o.append(k,s,crop,del);c.append(top,o);el.append(c)})}
+function settings(){let land=$('#paper').value==='landscape';return {land,cols:land?4:3,rows:land?3:4,w:land?297:210,h:land?210:297}}
+function drawPhoto(ctx,it,x,y,w,h){let img=it.img,base=(it.kind==='photo'?Math.min(w/img.width,h/img.height):Math.max(w/img.width,h/img.height)),scale=base*it.zoom,iw=img.width*scale,ih=img.height*scale,cx=x+(w-iw)*it.x/100,cy=y+(h-ih)*it.y/100;ctx.save();ctx.beginPath();if(it.kind==='vignette'){let teeth=14,step=w/teeth,amp=Math.min(w,h)*.025;ctx.moveTo(x,y+amp);for(let n=0;n<teeth;n++){let xx=x+n*step;ctx.lineTo(xx+step*.25,y);ctx.lineTo(xx+step*.5,y+amp)}ctx.lineTo(x+w,y+h-amp);for(let n=teeth;n>0;n--){let xx=x+n*step;ctx.lineTo(xx-step*.25,y+h);ctx.lineTo(xx-step*.5,y+h-amp)}ctx.closePath()}else ctx.rect(x,y,w,h);ctx.clip();ctx.fillStyle='white';ctx.fillRect(x,y,w,h);ctx.drawImage(img,cx,cy,iw,ih);ctx.restore();if(it.kind==='vignette'){ctx.save();ctx.strokeStyle='#c7c7c7';ctx.lineWidth=.25;ctx.setLineDash([.7,.7]);ctx.strokeRect(x,y,w,h);ctx.restore()}}
+function drawSheet(group,canvas){let s=settings(),gap=+$('#spacing').value*10,scale=10;canvas.width=s.w*scale;canvas.height=s.h*scale;let ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);let margin=80*scale/10,cw=(canvas.width-2*margin-gap*(s.cols-1))/s.cols,ch=(canvas.height-2*margin-gap*(s.rows-1))/s.rows;group.forEach((it,i)=>{let col=i%s.cols,row=Math.floor(i/s.cols),x=margin+col*(cw+gap),y=margin+row*(ch+gap);ctx.save();ctx.strokeStyle='#b9c1bb';ctx.lineWidth=1.5;ctx.setLineDash([7,5]);ctx.strokeRect(x+1,y+1,cw-2,ch-2);ctx.restore();let d=dims(it),w=d.w*100,h=d.h*100;drawPhoto(ctx,it,x+(cw-w)/2,y+(ch-h)/2,w,h)})}
+function renderPreview(){let el=$('#preview');el.innerHTML='';if(!items.length){el.innerHTML='<p class="muted">Ajoutez des photos pour afficher l’aperçu.</p>';return}let s=settings(),per=s.cols*s.rows;for(let st=0;st<items.length;st+=per){let wrap=document.createElement('div');wrap.className='sheet';let c=document.createElement('canvas');drawSheet(items.slice(st,st+per),c);let sm=document.createElement('small');sm.textContent=`Planche ${Math.floor(st/per)+1} · A4 ${s.land?'horizontal':'vertical'} · ${Math.min(per,items.length-st)} éléments`;wrap.append(c,sm);el.append(wrap)}}
+$('#paper').onchange=()=>{pdfBlob=null;$('#share').disabled=true;renderPreview()};$('#spacing').onchange=()=>{pdfBlob=null;$('#share').disabled=true;renderPreview()};
+$('#make').onclick=async()=>{if(!window.jspdf){$('#status').textContent='La bibliothèque PDF ne s’est pas chargée. Vérifie ta connexion puis réessaie.';return}$('#status').textContent='Création du PDF…';$('#make').disabled=true;try{let {jsPDF}=window.jspdf,s=settings(),per=s.cols*s.rows,doc=new jsPDF({orientation:s.land?'landscape':'portrait',unit:'mm',format:'a4',compress:true});for(let st=0;st<items.length;st+=per){if(st)doc.addPage('a4',s.land?'landscape':'portrait');let c=document.createElement('canvas');drawSheet(items.slice(st,st+per),c);doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,s.w,s.h,undefined,'FAST')}pdfBlob=doc.output('blob');pdfFile=new File([pdfBlob],'atelier-a4-scrapbooking.pdf',{type:'application/pdf'});$('#share').disabled=false;$('#status').textContent=`PDF prêt · ${Math.ceil(items.length/per)} planche(s) · ${Math.ceil(pdfBlob.size/1024)} Ko.`;let u=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=u;a.download='atelier-a4-scrapbooking.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}catch(e){$('#status').textContent='Erreur PDF : '+e.message}$('#make').disabled=!items.length};
+$('#share').onclick=async()=>{if(!pdfFile)return;try{if(navigator.canShare&&navigator.canShare({files:[pdfFile]}))await navigator.share({files:[pdfFile],title:'Atelier A4 — scrapbooking'});else{let u=URL.createObjectURL(pdfBlob),a=document.createElement('a');a.href=u;a.download='atelier-a4-scrapbooking.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}}catch(e){if(e.name!=='AbortError')$('#status').textContent='Partage indisponible. Le PDF est déjà téléchargé.'}};
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});renderCards();renderPreview();
+</script></body></html>

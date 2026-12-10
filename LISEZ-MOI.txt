@@ -1,18 +1,7 @@
-ATELIER A4 — première version
+ATELIER A4 — VERSION 2 SCRAPBOOKING
 
-Contenu :
-- index.html : l'application
-- manifest.json et sw.js : installation PWA et cache de base
+Publier à la racine du dépôt GitHub : index.html, manifest.json, sw.js et le dossier icons/ avec ses deux PNG.
 
-Pour l'utiliser sur le Huawei :
-1. Héberger le contenu de ce dossier sur un hébergement HTTPS (par exemple GitHub Pages).
-2. Ouvrir l'adresse dans Chrome sur le téléphone.
-3. Choisir le menu ⋮ puis « Ajouter à l'écran d'accueil » / « Installer l'application ».
-4. Ouvrir Atelier A4, ajouter les photos, régler la grille et le recadrage.
-5. Générer le PDF puis le partager avec l'icône de partage Android vers l'ordinateur.
+Fonctions : import multiple depuis la galerie Android ; grille régulière de 12 cases par planche ; orientation de chaque photo déterminée automatiquement ; styles Photo, Vignette crantée, Carré et Gros plan ; formats Mini, Petit, Moyen, Grand et Carré ; réglage du zoom et du cadrage horizontal/vertical ; aperçu, PDF couleur et partage Android.
 
-À savoir :
-- La sélection des photos passe par le sélecteur de fichiers Android, qui donne accès à la galerie.
-- La création du PDF est faite sur le téléphone.
-- La bibliothèque PDF est chargée depuis un CDN : une connexion internet est nécessaire au moment de créer le PDF.
-- Cette première version est un prototype. Elle n'envoie pas automatiquement les fichiers à l'ordinateur : elle ouvre le partage Android, comme demandé.
+La bibliothèque PDF jsPDF est chargée depuis un CDN : une connexion Internet est nécessaire pour générer le PDF.
