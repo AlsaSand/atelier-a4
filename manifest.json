@@ -1,0 +1,10 @@
+{
+  "name": "Atelier A4",
+  "short_name": "Atelier A4",
+  "description": "Créer des planches photo A4 à imprimer",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f1f3ef",
+  "theme_color": "#263b35",
+  "icons": []
+}
